@@ -12,7 +12,7 @@ import sys
 from collections.abc import Callable
 from concurrent.futures import Future, ProcessPoolExecutor, wait
 from pathlib import Path
-from typing import Any, Final
+from typing import Any
 
 import torch
 from stable_baselines3 import PPO
@@ -36,8 +36,6 @@ from orbital_survival.rl.paths import (
     model_path,
     run_name,
 )
-
-NUM_ENVS: Final[int] = 4  # Rounds played at once
 
 
 def parse_args() -> argparse.Namespace:
@@ -110,11 +108,16 @@ def parse_args() -> argparse.Namespace:
         help="discount factor of a new model; ignored with --resume",
     )
     parser.add_argument(
-        "--rollout-steps",
+        "--n-steps",
         type=int,
-        default=2048,
-        help=f"steps gathered across all {NUM_ENVS} envs between updates of a new "
-        f"model, a multiple of {NUM_ENVS}; ignored with --resume",
+        default=512,
+        help="steps per env between updates of a new model; ignored with --resume",
+    )
+    parser.add_argument(
+        "--num-envs",
+        type=int,
+        default=4,
+        help="rounds played at once to gather experience",
     )
     parser.add_argument(
         "--seed",
@@ -158,8 +161,6 @@ def parse_args() -> argparse.Namespace:
         parser.error("--seed has a duplicate")
     if args.jobs < 1:
         parser.error("--jobs must be at least 1")
-    if not args.resume and args.rollout_steps % NUM_ENVS:
-        parser.error(f"--rollout-steps must be a multiple of {NUM_ENVS}")
     return args
 
 
@@ -205,8 +206,7 @@ def ppo_settings(model: PPO) -> dict[str, Any]:
         "linear_lr": callable(model.learning_rate),
         "gamma": model.gamma,
         "gae_lambda": model.gae_lambda,
-        "rollout_steps": model.n_steps * model.n_envs,
-        "n_steps": model.n_steps,  # Per env
+        "n_steps": model.n_steps,
         "n_envs": model.n_envs,
         "batch_size": model.batch_size,
         "n_epochs": model.n_epochs,
@@ -324,7 +324,7 @@ def train_seed(args: argparse.Namespace, seed: int, quiet: bool) -> str:
     tag = f"[s{seed}] "
     run_dir = run_dir_of(args.name, seed)
     torch.set_num_threads(args.torch_threads)
-    env = make_vec_env(OrbitalSurvivalEnv, n_envs=NUM_ENVS)
+    env = make_vec_env(OrbitalSurvivalEnv, n_envs=args.num_envs)
     initial_lr: float = args.learning_rate
 
     def linear_lr(progress: float) -> float:
@@ -354,7 +354,7 @@ def train_seed(args: argparse.Namespace, seed: int, quiet: bool) -> str:
             env,
             learning_rate=learning_rate,
             gamma=args.gamma,
-            n_steps=args.rollout_steps // NUM_ENVS,
+            n_steps=args.n_steps,
             batch_size=args.batch_size,
             n_epochs=args.n_epochs,
             ent_coef=args.ent_coef,
