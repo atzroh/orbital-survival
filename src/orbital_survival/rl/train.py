@@ -78,6 +78,20 @@ def parse_args() -> argparse.Namespace:
         help="hidden layer sizes of a new model; ignored with --resume",
     )
     parser.add_argument(
+        "--pi-arch",
+        type=int,
+        nargs="+",
+        help="hidden layer sizes of the policy network, in place of --net-arch; "
+        "ignored with --resume",
+    )
+    parser.add_argument(
+        "--vf-arch",
+        type=int,
+        nargs="+",
+        help="hidden layer sizes of the value network, in place of --net-arch; "
+        "ignored with --resume",
+    )
+    parser.add_argument(
         "--learning-rate",
         type=float,
         default=3e-4,
@@ -344,7 +358,12 @@ def train_seed(args: argparse.Namespace, seed: int, quiet: bool) -> str:
             batch_size=args.batch_size,
             n_epochs=args.n_epochs,
             ent_coef=args.ent_coef,
-            policy_kwargs={"net_arch": args.net_arch},
+            policy_kwargs={
+                "net_arch": {
+                    "pi": args.pi_arch or args.net_arch,
+                    "vf": args.vf_arch or args.net_arch,
+                }
+            },
             verbose=0 if quiet else 1,
             seed=seed,
             device="cpu",

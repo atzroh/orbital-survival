@@ -107,7 +107,8 @@ before the change can no longer be loaded or used.
 every `--checkpoint-every` steps in the run folder, and saves the final model
 to `model.zip` at the end. The network and PPO
 hyperparameters (`--net-arch`, `--learning-rate`, `--gamma`, ...) apply to a
-new model only.
+new model only. The policy and value networks share no layers; `--pi-arch` and
+`--vf-arch` size each one in place of `--net-arch`.
 
 Training plays 4 rounds at once (`NUM_ENVS` in `train.py`).
 `--rollout-steps` (2048 by default) is the steps gathered across them between
